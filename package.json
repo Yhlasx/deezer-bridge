@@ -1,56 +1,10 @@
-import express from 'express';
-import cors from 'cors';
-import {
-  initDeezerApi,
-  getTrackInfo,
-  downloadTrackBuffer,
-  addTrackTags,
-} from 'gerdur-core';
-
-const app = express();
-// FlutLab.io-dan çagyryşlar üçin CORS gerek
-app.use(cors({ origin: ['https://flutlab.io', 'https://api.flutlab.io'] }));
-app.use(express.json({ limit: '10mb' }));
-
-const ARL = process.env.DEEZER_ARL;
-if (!ARL || ARL.length !== 192) {
-  console.error('DEEZER_ARL ýok ýa-da 192 sifr däl');
-  process.exit(1);
-}
-
-let ready = false;
-await initDeezerApi(ARL);
-ready = true;
-console.log('Deezer API taýýar');
-
-// Health-check — pingerler şu ýere urýar
-app.get('/health', (_, res) => res.json({ ok: true, ready }));
-
-// Doly aýdymy göçürip al
-app.post('/deezer/download', async (req, res) => {
-  try {
-    const { trackId, quality = 1 } = req.body; // 1=128, 3=320, 9=FLAC
-    if (!trackId) return res.status(400).json({ error: 'trackId gerek' });
-
-    const track = await getTrackInfo(String(trackId));
-    const audio = await downloadTrackBuffer(track, quality);
-    if (!audio) {
-      return res.status(404).json({ error: 'elýeterli däl (sebit/akkaunt)' });
-    }
-
-    let out = audio.buffer;
-    try {
-      const tagged = await addTrackTags(audio, track);
-      out = tagged.buffer;
-    } catch (_) {}
-
-    res.setHeader('Content-Type', 'audio/mpeg');
-    res.setHeader('Content-Length', out.length);
-    res.send(out);
-  } catch (e) {
-    res.status(500).json({ error: e.message });
+{
+  "name": "deezer-bridge",
+  "version": "1.0.0",
+  "type": "module",
+  "dependencies": {
+    "gerdur-core": "^1.0.0",
+    "express": "^4.18.0",
+    "cors": "^2.8.5"
   }
-});
-
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log('Bridge ' + PORT + ' portda'));
+}
